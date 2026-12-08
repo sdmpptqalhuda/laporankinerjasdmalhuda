@@ -1,0 +1,9 @@
+{
+  "name": "SIM-Kinerja PPTQ Al Huda",
+  "short_name": "SIM-Kinerja",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#064E3B",
+  "theme_color": "#064E3B",
+  "description": "Aplikasi Monitoring Kinerja Pembina, Guru & Halaqoh Al-Qur'an PPTQ Al Huda"
+}

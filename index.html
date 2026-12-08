@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#064E3B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>SIM-Kinerja | PPTQ Al Huda</title>
+  <link rel="manifest" href="manifest.json" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'sans-serif'] },
+          colors: {
+            emeraldDeep: '#064E3B',
+            emeraldMid: '#047857',
+            goldAccent: '#D97706'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { background-color: #F8FAFC; color: #0F172A; -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #FFFFFF !important; }
+      #mainContent { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+      .print-card { box-shadow: none !important; border: 1px solid #CBD5E1 !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+
+  <!-- TOAST NOTIFIKASI -->
+  <div id="toast" class="no-print fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-50 hidden transition-all duration-300">
+    <div id="toastBox" class="rounded-xl px-4 py-3 shadow-lg text-sm font-medium flex items-center gap-3 border"></div>
+  </div>
+
+  <!-- LOADING OVERLAY -->
+  <div id="globalLoader" class="no-print fixed inset-0 bg-slate-900/30 backdrop-blur-[1px] z-50 hidden items-center justify-center">
+    <div class="bg-white rounded-2xl px-6 py-4 shadow-xl flex items-center gap-3">
+      <div class="w-5 h-5 border-2 border-emeraldDeep border-t-transparent rounded-full animate-spin"></div>
+      <span class="text-sm font-semibold text-slate-700">Memproses data...</span>
+    </div>
+  </div>
+
+  <!-- ================= HALAMAN LOGIN ================= -->
+  <section id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emeraldDeep via-emerald-900 to-slate-900">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-white/10">
+      <div class="bg-emeraldDeep px-7 pt-8 pb-6 text-white relative">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold mb-3">
+          <span>●</span> PPTQ AL HUDA TASIKMALAYA
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight">SIM-Kinerja SDM</h1>
+        <p class="text-emerald-100/80 text-sm mt-1">Sistem Kontrol Pembina, Guru &amp; Halaqoh Al-Qur'an</p>
+      </div>
+
+      <form id="loginForm" class="p-7 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Username</label>
+          <input id="loginUsername" type="text" required autocomplete="username" placeholder="Contoh: admin, nasir, fachri, yayasan"
+            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emeraldDeep focus:ring-2 focus:ring-emeraldDeep/20 outline-none text-sm font-medium" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Password</label>
+          <div class="relative">
+            <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Masukkan password"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emeraldDeep focus:ring-2 focus:ring-emeraldDeep/20 outline-none text-sm font-medium pr-16" />
+            <button type="button" onclick="togglePass()" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 hover:text-emeraldDeep">Lihat</button>
+          </div>
+        </div>
+        <button type="submit"
+          class="w-full py-3.5 rounded-xl bg-emeraldDeep hover:bg-emerald-800 active:scale-[0.99] text-white font-bold text-sm shadow-md transition">
+          Masuk ke Sistem
+        </button>
+
+        <div class="pt-3 border-t border-slate-100">
+          <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Mendukung 3 Level Akses</p>
+          <div class="grid grid-cols-3 gap-2 text-[11px] text-center">
+            <div class="bg-emerald-50 text-emerald-800 rounded-lg p-2 font-semibold">1. Full Akses<br><span class="font-normal text-slate-500">Admin / Mudir</span></div>
+            <div class="bg-amber-50 text-amber-800 rounded-lg p-2 font-semibold">2. Terbatas<br><span class="font-normal text-slate-500">Bisa Diedit</span></div>
+            <div class="bg-slate-100 text-slate-700 rounded-lg p-2 font-semibold">3. Lihat Saja<br><span class="font-normal text-slate-500">Laporan KPI</span></div>
+          </div>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= SHELL APLIKASI UTAMA ================= -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col lg:flex-row">
+
+    <!-- SIDEBAR DESKTOP -->
+    <aside class="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-emeraldDeep text-white">
+      <div class="p-6 border-b border-white/10">
+        <div class="text-xs font-bold tracking-widest text-amber-400 uppercase">PPTQ Al Huda</div>
+        <div class="text-xl font-extrabold mt-0.5">SIM-Kinerja</div>
+        <div id="sideUserBadge" class="mt-3 p-3 rounded-xl bg-white/10 text-xs"></div>
+      </div>
+      <nav id="desktopNav" class="flex-1 p-4 space-y-1 overflow-y-auto"></nav>
+      <div class="p-4 border-t border-white/10 space-y-2">
+        <button onclick="openPasswordModal()" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-emerald-100 hover:bg-white/10 transition">Ganti Password</button>
+        <button onclick="logout()" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-rose-200 hover:bg-rose-500/20 transition">Keluar Aplikasi</button>
+      </div>
+    </aside>
+
+    <!-- HEADER MOBILE -->
+    <header class="no-print lg:hidden sticky top-0 z-30 bg-emeraldDeep text-white px-4 py-3 flex items-center justify-between shadow-md">
+      <div>
+        <div class="text-[10px] font-bold tracking-wider text-amber-300 uppercase">SIM-Kinerja PPTQ Al Huda</div>
+        <div id="mobileUserName" class="text-sm font-bold truncate max-w-[210px]">Memuat...</div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span id="mobileLevelPill" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/15"></span>
+        <button onclick="openPasswordModal()" title="Ganti Password" class="p-2 rounded-lg bg-white/10 text-xs font-bold">🔑</button>
+        <button onclick="logout()" title="Keluar" class="px-2.5 py-1.5 rounded-lg bg-rose-500/80 text-xs font-bold">Keluar</button>
+      </div>
+    </header>
+
+    <!-- KONTEN UTAMA -->
+    <main id="mainContent" class="flex-1 lg:ml-64 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10 max-w-6xl w-full mx-auto">
+      <div id="viewContainer"></div>
+    </main>
+
+    <!-- BOTTOM NAV MOBILE -->
+    <nav id="mobileNav" class="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 flex justify-around items-center py-2 px-1 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]"></nav>
+  </div>
+
+  <!-- MODAL GENERIK (EDIT AKSES LEVEL 2 / GANTI PASSWORD) -->
+  <div id="modalBackdrop" onclick="if(event.target===this) closeModal()" class="no-print fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
+    <div id="modalCard" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
