@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * FRONTEND APP - SIM-KINERJA PPTQ AL HUDA (Siap Deploy GitHub / Vercel)
+ * FRONTEND APP - SIM-KINERJA PPTQ AL HUDA (Responsif Mobile, Tablet & Desktop)
  * ============================================================================
  */
 
@@ -41,7 +41,7 @@ const state = {
 
 async function apiCall(action, extraBody = {}, silent = false) {
   if (!API_URL) {
-    showToast('URL API Apps Script belum diisi! Buka file app.js lalu ganti API_URL dengan URL Web App Anda.', 'error');
+    showToast('URL API Apps Script belum diisi!', 'error');
     return null;
   }
 
@@ -60,7 +60,7 @@ async function apiCall(action, extraBody = {}, silent = false) {
     }
     return data;
   } catch (err) {
-    showToast('Gagal terhubung ke server. Periksa koneksi internet atau URL API.', 'error');
+    showToast('Gagal terhubung ke server. Periksa koneksi internet Anda.', 'error');
     return null;
   } finally {
     if (!silent) toggleLoader(false);
@@ -111,7 +111,6 @@ async function bootstrapApp() {
   state.selectedMonth = state.selectedMonth || init.server.month;
   state.activeBlok = detectCurrentBlok(init.server.time);
 
-  // Ambil data KPI awal bulan berjalan
   const kpi = await apiCall('getKpiReport', { bulanTahun: state.selectedMonth }, true);
   if (kpi && kpi.ok) state.kpiReport = kpi;
 
@@ -141,7 +140,7 @@ function togglePass() {
 }
 
 /* ============================================================================
- * PENGECEKAN HAK AKSES UI (CERMINAN DARI SERVER)
+ * PENGECEKAN HAK AKSES UI & NAVIGASI ADAPTIF (HP, TABLET, DESKTOP)
  * ============================================================================ */
 
 function can(perm) {
@@ -160,12 +159,12 @@ function levelLabel(lvl) {
 
 function getAllowedNav() {
   const items = [];
-  items.push({ id: 'dashboard', label: 'Beranda', icon: '🏠' });
-  if (can('log_harian')) items.push({ id: 'log_harian', label: 'Log Harian', icon: '✅' });
-  if (can('tugas_berkala')) items.push({ id: 'berkala', label: 'Berkala', icon: '🗓️' });
-  if (can('spot_check') || can('verifikasi_tim')) items.push({ id: 'kontrol', label: 'Kontrol', icon: '🛡️' });
-  items.push({ id: 'rapor', label: 'Rapor KPI', icon: '📊' });
-  if (state.user.level_akses === '1') items.push({ id: 'admin', label: 'Akses & KPI', icon: '⚙️' });
+  items.push({ id: 'dashboard', label: 'Beranda', shortLabel: 'Beranda', icon: '🏠' });
+  if (can('log_harian')) items.push({ id: 'log_harian', label: 'Log Harian', shortLabel: 'Harian', icon: '✅' });
+  if (can('tugas_berkala')) items.push({ id: 'berkala', label: 'Berkala', shortLabel: 'Berkala', icon: '🗓️' });
+  if (can('spot_check') || can('verifikasi_tim')) items.push({ id: 'kontrol', label: 'Kontrol', shortLabel: 'Kontrol', icon: '🛡️' });
+  items.push({ id: 'rapor', label: 'Rapor KPI', shortLabel: 'Rapor', icon: '📊' });
+  if (state.user.level_akses === '1') items.push({ id: 'admin', label: 'Akses & KPI', shortLabel: 'Admin', icon: '⚙️' });
   return items;
 }
 
@@ -183,6 +182,8 @@ function renderChrome() {
 
 function renderNav() {
   const items = getAllowedNav();
+
+  // Navigasi Sidebar Desktop
   document.getElementById('desktopNav').innerHTML = items.map(it => `
     <button onclick="switchTab('${it.id}')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition ${
       state.activeTab === it.id ? 'bg-white text-emeraldDeep shadow-sm' : 'text-emerald-100 hover:bg-white/10'
@@ -191,15 +192,27 @@ function renderNav() {
     </button>
   `).join('');
 
-  // Mobile bottom nav menampilkan maksimal 5 menu utama
-  document.getElementById('mobileNav').innerHTML = items.slice(0, 5).map(it => `
-    <button onclick="switchTab('${it.id}')" class="flex flex-col items-center gap-0.5 px-2 py-1 rounded-xl text-[11px] font-semibold transition ${
-      state.activeTab === it.id ? 'text-emeraldDeep bg-emerald-50' : 'text-slate-500'
-    }">
-      <span class="text-lg leading-none">${it.icon}</span>
-      <span>${it.label}</span>
-    </button>
-  `).join('');
+  // Navigasi Bawah Mobile & Tablet: menampilkan seluruh item (2–6 menu) secara proporsional tanpa terpotong
+  const gridColsMap = { 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5', 6: 'grid-cols-6' };
+  const gridClass = gridColsMap[items.length] || 'grid-cols-5';
+  const mobileNavEl = document.getElementById('mobileNav');
+  mobileNavEl.className = `no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 safe-bottom shadow-[0_-4px_16px_rgba(15,23,42,0.06)] grid ${gridClass} gap-1`;
+
+  mobileNavEl.innerHTML = items.map(it => {
+    const active = state.activeTab === it.id;
+    return `
+      <button onclick="switchTab('${it.id}')" class="relative flex flex-col items-center justify-center min-h-[52px] py-1 px-0.5 rounded-xl transition ${
+        active ? 'text-emeraldDeep bg-emerald-50 font-bold' : 'text-slate-500 hover:text-slate-700 font-medium'
+      }">
+        ${active ? '<span class="absolute top-0 w-6 h-0.5 rounded-full bg-emeraldDeep"></span>' : ''}
+        <span class="text-base sm:text-lg leading-none">${it.icon}</span>
+        <span class="text-[10px] sm:text-xs mt-1 leading-tight truncate max-w-full">
+          <span class="sm:hidden">${it.shortLabel}</span>
+          <span class="hidden sm:inline">${it.label}</span>
+        </span>
+      </button>
+    `;
+  }).join('');
 }
 
 async function switchTab(tabId) {
@@ -241,28 +254,30 @@ function viewDashboard() {
   return `
     <div class="space-y-6">
       <!-- Banner Selamat Datang -->
-      <div class="bg-emeraldDeep text-white rounded-3xl p-6 shadow-md relative overflow-hidden">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="bg-gradient-to-r from-emeraldDeep to-emeraldMid text-white rounded-3xl p-5 sm:p-6 shadow-md relative overflow-hidden">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <div class="inline-flex items-center gap-2 text-xs font-bold px-3 py-1 rounded-full bg-white/15 text-amber-300 mb-2">
-              Status Hari: ${esc(statusHari)} • Server ${esc(state.server.date)} (${esc(state.server.time)} WIB)
+            <div class="inline-flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-bold px-3 py-1 rounded-full bg-white/15 text-amber-300 mb-2">
+              <span>Status: ${esc(statusHari)}</span>
+              <span>•</span>
+              <span>${esc(state.server.date)} (${esc(state.server.time)} WIB)</span>
             </div>
-            <h2 class="text-2xl font-extrabold">Assalamu'alaikum, ${esc(u.nama)}</h2>
-            <p class="text-emerald-100/80 text-sm mt-1">
+            <h2 class="text-xl sm:text-2xl font-extrabold leading-snug">Assalamu'alaikum, ${esc(u.nama)}</h2>
+            <p class="text-emerald-100/85 text-xs sm:text-sm mt-1">
               ${u.level_akses === '3'
                 ? 'Anda masuk dalam Mode Lihat Laporan (Read-Only). Seluruh data KPI ditampilkan secara real-time.'
                 : 'Peran aktif: ' + esc(u.peran_ganda || 'Manajemen')}
             </p>
           </div>
           ${can('log_harian') && totalTasks > 0 ? `
-            <button onclick="switchTab('log_harian')" class="shrink-0 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm px-5 py-3 rounded-xl shadow transition">
+            <button onclick="switchTab('log_harian')" class="w-full md:w-auto shrink-0 bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-bold text-sm px-5 py-3.5 rounded-xl shadow transition text-center">
               Isi Log Blok ${esc(state.activeBlok)} →
             </button>` : ''}
         </div>
       </div>
 
-      <!-- Kartu Ringkasan KPI -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- Kartu Ringkasan KPI (2 Kolom di HP, 4 Kolom di Tablet & Desktop) -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         ${statCard('Rata-rata KPI Bulan Ini', (r.rata_rata ?? 0) + ' / 100', 'Bulan ' + esc(state.selectedMonth), 'text-emeraldDeep')}
         ${statCard('Progres Tugas Hari Ini', totalTasks ? `${doneCount} / ${totalTasks}` : 'Struktural', totalTasks ? pctToday + '% terlapor hari ini' : 'Mode pimpinan/viewer', 'text-amber-600')}
         ${statCard('Predikat Mumtaz', (r.mumtaz ?? 0) + ' SDM', 'Skor 90–100', 'text-emerald-600')}
@@ -270,13 +285,13 @@ function viewDashboard() {
       </div>
 
       <!-- Daftar Red Flags -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <div class="flex items-center justify-between mb-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div>
             <h3 class="font-bold text-slate-800">Peringatan Dini (Red Flags) Bulan ${esc(state.selectedMonth)}</h3>
             <p class="text-xs text-slate-500">Sorotan otomatis untuk Spot Check negatif, keterlambatan berulang, atau log kosong.</p>
           </div>
-          <button onclick="switchTab('rapor')" class="text-xs font-bold text-emeraldDeep hover:underline">Buka Rapor Lengkap →</button>
+          <button onclick="switchTab('rapor')" class="self-start sm:self-center text-xs font-bold text-emeraldDeep hover:underline">Buka Rapor Lengkap →</button>
         </div>
         ${(kpi.redFlags && kpi.redFlags.length) ? `
           <div class="divide-y divide-slate-100">
@@ -326,15 +341,15 @@ function viewLogHarian() {
       </div>
 
       <!-- Tab 4 Blok Waktu -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         ${bloks.map(b => {
           const count = state.tasks.filter(t => t.blok_waktu === b.id).length;
           const active = state.activeBlok === b.id;
           return `
-            <button onclick="state.activeBlok='${b.id}'; renderView();" class="p-3 rounded-2xl border text-left transition ${
+            <button onclick="state.activeBlok='${b.id}'; renderView();" class="p-3.5 rounded-2xl border text-left transition min-h-[68px] ${
               active ? 'bg-emeraldDeep text-white border-emeraldDeep shadow-md' : 'bg-white text-slate-700 border-slate-200 hover:border-emeraldDeep/40'
             }">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-1">
                 <span class="font-bold text-sm">${b.label}</span>
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${active ? 'bg-white/20 text-amber-300' : 'bg-slate-100 text-slate-500'}">${count}</span>
               </div>
@@ -356,7 +371,7 @@ function viewLogHarian() {
           const logged = doneMap[t.id_tugas];
           if (logged) {
             return `
-              <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5">
+              <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emeraldDeep text-white">SOP ${esc(t.kode_sop)} • ${esc(t.peran_terkait)}</span>
                   <span class="text-xs font-bold px-2.5 py-1 rounded-full ${
@@ -365,7 +380,7 @@ function viewLogHarian() {
                   }">✓ ${esc(logged.ketepatan_waktu.replace('_', ' '))}</span>
                 </div>
                 <h3 class="font-bold text-slate-800 mt-2">${esc(t.nama_tugas)}</h3>
-                <div class="text-xs text-slate-600 mt-2 space-x-3">
+                <div class="text-xs text-slate-600 mt-2 flex flex-wrap gap-x-4 gap-y-1">
                   <span>Status: <b>${esc(logged.status)}</b></span>
                   ${logged.angka_output !== '' ? `<span>Output: <b>${esc(logged.angka_output)}</b></span>` : ''}
                   <span>Tercatat: ${esc(logged.timestamp_server)}</span>
@@ -374,7 +389,7 @@ function viewLogHarian() {
             `;
           }
           return `
-            <form onsubmit="submitDailyTask(event, '${esc(t.id_tugas)}')" class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+            <form onsubmit="submitDailyTask(event, '${esc(t.id_tugas)}')" class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">SOP ${esc(t.kode_sop)} • ${esc(t.peran_terkait)}</span>
                 <span class="text-xs font-semibold text-amber-700">⏱ ${esc(t.jam_mulai)} – ${esc(t.jam_tutup)} WIB</span>
@@ -384,7 +399,7 @@ function viewLogHarian() {
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Status Pelaksanaan</label>
-                  <select name="status" onchange="togglePengganti(this)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-medium bg-white">
+                  <select name="status" onchange="togglePengganti(this)" class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm font-medium bg-white">
                     <option value="SELESAI">Selesai Dilaksanakan</option>
                     <option value="TERKENDALA">Selesai dengan Kendala</option>
                     <option value="IZIN">Izin / Digantikan Rekan</option>
@@ -394,14 +409,14 @@ function viewLogHarian() {
                   <div>
                     <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">${esc(t.label_output || 'Angka Output')}</label>
                     <input name="angka_output" type="number" step="any" required placeholder="Masukkan angka"
-                      class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-medium" />
+                      class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm font-medium" />
                   </div>
                 ` : ''}
               </div>
 
               <div class="pengganti-wrap hidden">
                 <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Pilih Rekan Pengganti</label>
-                <select name="pengganti_sdm" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                <select name="pengganti_sdm" class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm bg-white">
                   <option value="">-- Pilih Pengganti --</option>
                   ${state.sdmList.map(s => `<option value="${esc(s.nama)}">${esc(s.nama)}</option>`).join('')}
                 </select>
@@ -409,10 +424,10 @@ function viewLogHarian() {
 
               <div>
                 <input name="catatan" type="text" placeholder="Catatan singkat lapangan (opsional)"
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                  class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm" />
               </div>
 
-              <button type="submit" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emeraldDeep hover:bg-emerald-800 text-white font-bold text-sm transition">
+              <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emeraldDeep hover:bg-emerald-800 active:scale-[0.99] text-white font-bold text-sm transition">
                 Kirim Laporan Tugas
               </button>
             </form>
@@ -459,11 +474,11 @@ function viewBerkala() {
         <p class="text-xs text-slate-500">Laporkan cek inventaris pekanan, laporan divisi, rekap bulanan, juknis semester, atau LPJ tahunan.</p>
       </div>
 
-      <form onsubmit="submitBerkalaForm(event)" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <form onsubmit="submitBerkalaForm(event)" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Siklus Tugas</label>
-            <select name="siklus" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+            <select name="siklus" required class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm bg-white">
               <option value="PEKANAN">Pekanan (Inventaris / Laporan Pekan / Muhadzoroh)</option>
               <option value="BULANAN">Bulanan (Evaluasi / Rekap Absen / Wisma / Wafa)</option>
               <option value="SEMESTERAN">Semesteran (Juknis Kegiatan / Rapor Walas)</option>
@@ -473,25 +488,25 @@ function viewBerkala() {
           <div>
             <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Periode Bulan</label>
             <input name="periode" type="month" value="${esc(state.server.month)}" required
-              class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+              class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm" />
           </div>
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Nama Tugas / Kegiatan</label>
           <input name="nama_tugas" type="text" required placeholder="Contoh: Cek Inventaris Divisi Kebersihan Pekan 2"
-            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm" />
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Tautan Bukti / Dokumen Drive (Opsional)</label>
           <input name="link_bukti" type="url" placeholder="https://drive.google.com/..."
-            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+            class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm" />
         </div>
-        <button type="submit" class="px-6 py-2.5 rounded-xl bg-emeraldDeep hover:bg-emerald-800 text-white font-bold text-sm">
+        <button type="submit" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-emeraldDeep hover:bg-emerald-800 text-white font-bold text-sm">
           Simpan Laporan Berkala
         </button>
       </form>
 
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
         <h3 class="font-bold text-slate-800 mb-3">Riwayat Tugas Berkala Anda Bulan Ini (${state.myBerkala.length})</h3>
         ${state.myBerkala.length === 0 ? `<p class="text-sm text-slate-500">Belum ada tugas berkala yang dilaporkan bulan ini.</p>` : `
           <div class="divide-y divide-slate-100">
@@ -531,7 +546,7 @@ async function submitBerkalaForm(e) {
 }
 
 /* ============================================================================
- * VIEW 4: KONTROL LAPANGAN (SPOT CHECK & VERIFIKASI PEKANAN)
+ * VIEW 4: KONTROL LAPANGAN (SPOT CHECK & VERIFIKASI PEKANAN — 2 KOLOM DI TABLET+)
  * ============================================================================ */
 
 function viewKontrol() {
@@ -547,20 +562,20 @@ function viewKontrol() {
         <p class="text-xs text-slate-500">Digunakan Pimpinan &amp; Kepala Bidang untuk mencatat disiplin SOP #1–4 dan memberi skor kualitas mingguan.</p>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         ${can('spot_check') ? `
-          <form onsubmit="submitSpotCheckForm(event)" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <div class="flex items-center justify-between">
+          <form onsubmit="submitSpotCheckForm(event)" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
               <h3 class="font-bold text-slate-800">1. Catat Inspeksi Acak (Spot Check)</h3>
-              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700">Bobot 20%</span>
+              <span class="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700">Bobot 20%</span>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Pilih SDM</label>
-              <select name="id_sdm" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">${sdmOptions}</select>
+              <select name="id_sdm" required class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm bg-white">${sdmOptions}</select>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Kategori Temuan (SOP Catatan #1–4)</label>
-              <select name="kategori_temuan" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+              <select name="kategori_temuan" required class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm bg-white">
                 <option value="[BERAT] Berada di kamar saat jam kegiatan">[BERAT -15] Berada di kamar saat jam kegiatan</option>
                 <option value="[BERAT] Pos kegiatan / kantor kosong tanpa izin">[BERAT -15] Pos kegiatan / kantor kosong</option>
                 <option value="[RINGAN] Tidak menggunakan seragam sesuai kegiatan">[RINGAN -5] Tidak berseragam sesuai kegiatan</option>
@@ -571,28 +586,28 @@ function viewKontrol() {
             <div>
               <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Catatan Kejadian</label>
               <input name="catatan" type="text" placeholder="Lokasi, jam kejadian, atau keterangan singkat"
-                class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm" />
             </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-emeraldDeep hover:bg-emerald-800 text-white font-bold text-sm">
+            <button type="submit" class="w-full py-3 rounded-xl bg-emeraldDeep hover:bg-emerald-800 text-white font-bold text-sm">
               Simpan Catatan Spot Check
             </button>
           </form>
         ` : ''}
 
         ${can('verifikasi_tim') ? `
-          <form onsubmit="submitVerifikasiForm(event)" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <div class="flex items-center justify-between">
+          <form onsubmit="submitVerifikasiForm(event)" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
               <h3 class="font-bold text-slate-800">2. Verifikasi &amp; Skor Kualitas Pekanan</h3>
-              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700">Bobot 30%</span>
+              <span class="shrink-0 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700">Bobot 30%</span>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Pilih SDM</label>
-              <select name="id_sdm" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">${sdmOptions}</select>
+              <select name="id_sdm" required class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm bg-white">${sdmOptions}</select>
             </div>
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Pekan Ke-</label>
-                <select name="pekan_ke" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+                <select name="pekan_ke" class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm bg-white">
                   <option value="1">Pekan 1</option><option value="2">Pekan 2</option>
                   <option value="3">Pekan 3</option><option value="4">Pekan 4</option>
                 </select>
@@ -600,15 +615,15 @@ function viewKontrol() {
               <div>
                 <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Skor Kualitas (0–100)</label>
                 <input name="skor_kualitas" type="number" min="0" max="100" value="85" required
-                  class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold" />
+                  class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm font-bold" />
               </div>
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Catatan Pembinaan</label>
               <input name="catatan" type="text" placeholder="Evaluasi singkat hasil kerja pekan ini"
-                class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+                class="w-full px-3 py-3 rounded-xl border border-slate-200 text-base sm:text-sm" />
             </div>
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm">
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm">
               Simpan Verifikasi Pekanan
             </button>
           </form>
@@ -616,7 +631,7 @@ function viewKontrol() {
       </div>
 
       <!-- Riwayat Spot Check Terbaru -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
         <h3 class="font-bold text-slate-800 mb-3">Riwayat Spot Check Terbaru</h3>
         ${state.recentSpotChecks.length === 0 ? `<p class="text-sm text-slate-500">Belum ada catatan Spot Check.</p>` : `
           <div class="divide-y divide-slate-100">
@@ -674,7 +689,7 @@ async function submitVerifikasiForm(e) {
 }
 
 /* ============================================================================
- * VIEW 5: RAPOR KPI BULANAN (SEMUA LEVEL, SIAP CETAK PDF)
+ * VIEW 5: RAPOR KPI BULANAN (KARTU MOBILE + TABEL TABLET/DESKTOP + CETAK PDF)
  * ============================================================================ */
 
 function viewRapor() {
@@ -698,28 +713,56 @@ function viewRapor() {
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <input type="month" value="${esc(state.selectedMonth)}" onchange="changeReportMonth(this.value)"
-            class="px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white" />
-          <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-emeraldDeep hover:bg-emerald-800 text-white font-bold text-sm shadow-sm">
-            🖨️ Cetak / Simpan PDF
+            class="px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white" />
+          <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-emeraldDeep hover:bg-emerald-800 text-white font-bold text-sm shadow-sm">
+            🖨️ Cetak / PDF
           </button>
         </div>
       </div>
 
       <!-- Ringkasan Predikat -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
         ${statCard('Mumtaz (90–100)', kpi.ringkasan?.mumtaz ?? 0, 'Teladan', 'text-emerald-700')}
         ${statCard('Jayyid (75–89)', kpi.ringkasan?.jayyid ?? 0, 'Memenuhi standar', 'text-blue-700')}
         ${statCard('Pembinaan (60–74)', kpi.ringkasan?.pembinaan ?? 0, 'Butuh coaching', 'text-amber-600')}
         ${statCard('Peringatan (<60)', kpi.ringkasan?.peringatan ?? 0, 'Evaluasi khusus', 'text-rose-600')}
       </div>
 
-      <!-- Tabel Rapor KPI -->
+      <!-- Pencarian Rapor -->
       <div class="print-card bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="no-print p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-2">
-          <input id="searchRapor" type="text" oninput="filterRaporTable()" placeholder="Cari nama SDM atau bidang..."
-            class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        <div class="no-print p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <input id="searchRapor" type="text" oninput="filterRaporList()" placeholder="Cari nama SDM, bidang, atau peran..."
+            class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-base sm:text-sm" />
+          <span class="text-[11px] text-slate-400">Ketuk nama SDM untuk rincian skor &amp; peran</span>
         </div>
-        <div class="overflow-x-auto">
+
+        <!-- Tampilan Kartu Rapor Khusus HP (< 768px) -->
+        <div id="raporMobileList" class="md:hidden no-print divide-y divide-slate-100">
+          ${rows.map((r, i) => `
+            <div onclick="openRaporDetailModal('${esc(r.id_sdm)}')" data-search="${esc((r.nama + ' ' + r.bidang + ' ' + r.peran_ganda).toLowerCase())}"
+              class="rapor-item p-4 active:bg-slate-50 cursor-pointer space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-slate-400">#${i + 1} • ${esc(r.bidang)}</div>
+                  <div class="font-bold text-sm text-slate-800 truncate">${esc(r.nama)}</div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-lg font-extrabold text-emeraldDeep leading-none">${r.skor_total}</div>
+                  <div class="mt-1">${predikatBadge(r.predikat)}</div>
+                </div>
+              </div>
+              <div class="grid grid-cols-4 gap-1.5 bg-slate-50 rounded-xl p-2 text-center text-[11px]">
+                <div><span class="text-slate-400 block">Tepat</span><b>${r.skor_ketepatan}</b></div>
+                <div><span class="text-slate-400 block">Mutu</span><b>${r.skor_output}</b></div>
+                <div><span class="text-slate-400 block">Disiplin</span><b class="${r.skor_disiplin < 85 ? 'text-rose-600' : ''}">${r.skor_disiplin}</b></div>
+                <div><span class="text-slate-400 block">Berkala</span><b>${r.skor_berkala}</b></div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Tampilan Tabel Lengkap untuk Tablet, Desktop & Cetak PDF (>= 768px) -->
+        <div class="hidden md:block print:block overflow-x-auto">
           <table class="w-full text-left border-collapse text-sm">
             <thead>
               <tr class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
@@ -735,7 +778,7 @@ function viewRapor() {
             </thead>
             <tbody id="raporTbody" class="divide-y divide-slate-100">
               ${rows.map((r, i) => `
-                <tr class="hover:bg-slate-50/70" data-search="${esc((r.nama + ' ' + r.bidang + ' ' + r.peran_ganda).toLowerCase())}">
+                <tr onclick="openRaporDetailModal('${esc(r.id_sdm)}')" class="rapor-item hover:bg-slate-50/80 cursor-pointer" data-search="${esc((r.nama + ' ' + r.bidang + ' ' + r.peran_ganda).toLowerCase())}">
                   <td class="p-3.5 font-bold text-slate-400">${i + 1}</td>
                   <td class="p-3.5">
                     <div class="font-bold text-slate-800">${esc(r.nama)}</div>
@@ -759,6 +802,58 @@ function viewRapor() {
   `;
 }
 
+function openRaporDetailModal(idSdm) {
+  const kpi = state.kpiReport || { rows: [], bobot: {} };
+  const r = (kpi.rows || []).find(x => x.id_sdm === idSdm);
+  const b = kpi.bobot || { ketepatan: 35, output: 30, disiplin: 20, berkala: 15 };
+  if (!r) return;
+
+  openModal(`
+    <div class="flex items-start justify-between gap-2 mb-4">
+      <div>
+        <div class="text-xs font-bold uppercase text-emeraldDeep">Rincian Rapor KPI • ${esc(state.selectedMonth)}</div>
+        <h3 class="text-lg font-extrabold text-slate-800 mt-0.5">${esc(r.nama)}</h3>
+        <p class="text-xs text-slate-500">${esc(r.bidang)}</p>
+      </div>
+      <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+    </div>
+
+    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between mb-4">
+      <div>
+        <div class="text-xs font-bold text-emerald-800 uppercase">Skor Akhir KPI</div>
+        <div class="text-3xl font-extrabold text-emeraldDeep mt-0.5">${r.skor_total} <span class="text-sm font-normal text-slate-500">/ 100</span></div>
+      </div>
+      <div>${predikatBadge(r.predikat)}</div>
+    </div>
+
+    <div class="space-y-2.5 text-sm mb-4">
+      <div class="flex justify-between p-3 rounded-xl bg-slate-50">
+        <span class="text-slate-600">1. Ketepatan Log (${b.ketepatan}%)</span>
+        <span class="font-bold text-slate-800">${r.skor_ketepatan} <span class="text-xs font-normal text-slate-400">(${r.tepat_waktu} tepat, ${r.terlambat} telat, ${r.izin} izin)</span></span>
+      </div>
+      <div class="flex justify-between p-3 rounded-xl bg-slate-50">
+        <span class="text-slate-600">2. Output &amp; Kualitas (${b.output}%)</span>
+        <span class="font-bold text-slate-800">${r.skor_output}</span>
+      </div>
+      <div class="flex justify-between p-3 rounded-xl bg-slate-50">
+        <span class="text-slate-600">3. Disiplin Lapangan (${b.disiplin}%)</span>
+        <span class="font-bold ${r.skor_disiplin < 85 ? 'text-rose-600' : 'text-slate-800'}">${r.skor_disiplin} <span class="text-xs font-normal text-slate-400">(${r.jumlah_spot_negatif} temuan negatif)</span></span>
+      </div>
+      <div class="flex justify-between p-3 rounded-xl bg-slate-50">
+        <span class="text-slate-600">4. Tugas Berkala (${b.berkala}%)</span>
+        <span class="font-bold text-slate-800">${r.skor_berkala} <span class="text-xs font-normal text-slate-400">(${r.jumlah_berkala} laporan)</span></span>
+      </div>
+    </div>
+
+    <div class="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 mb-4">
+      <b class="text-slate-700 block mb-1">Peran Melekat (Multi-Role):</b>
+      <span class="font-mono text-[11px]">${esc(r.peran_ganda || '-')}</span>
+    </div>
+
+    <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-emeraldDeep text-white font-bold text-sm">Tutup Rincian</button>
+  `);
+}
+
 async function changeReportMonth(val) {
   state.selectedMonth = val;
   const kpi = await apiCall('getKpiReport', { bulanTahun: val });
@@ -768,10 +863,10 @@ async function changeReportMonth(val) {
   }
 }
 
-function filterRaporTable() {
+function filterRaporList() {
   const q = (document.getElementById('searchRapor').value || '').toLowerCase();
-  document.querySelectorAll('#raporTbody tr').forEach(tr => {
-    tr.style.display = tr.dataset.search.includes(q) ? '' : 'none';
+  document.querySelectorAll('.rapor-item').forEach(el => {
+    el.style.display = el.dataset.search.includes(q) ? '' : 'none';
   });
 }
 
@@ -783,23 +878,23 @@ function viewAdmin() {
   const s = state.settings;
   return `
     <div class="space-y-6">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 class="text-xl font-extrabold text-slate-800">Manajemen Akses 3 Level &amp; Pengaturan KPI</h2>
           <p class="text-xs text-slate-500">Khusus Level 1 (Full Akses). Edit hak akses akun Level 2 kapan saja secara instan.</p>
         </div>
-        <button onclick="openAddUserModal()" class="px-4 py-2.5 rounded-xl bg-emeraldDeep text-white font-bold text-sm hover:bg-emerald-800">
+        <button onclick="openAddUserModal()" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-emeraldDeep text-white font-bold text-sm hover:bg-emerald-800">
           + Tambah Akun Baru
         </button>
       </div>
 
       <!-- Pengaturan Bobot KPI & Status Hari -->
-      <form onsubmit="submitSettingsForm(event)" class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <form onsubmit="submitSettingsForm(event)" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
         <h3 class="font-bold text-slate-800">Pengaturan Status Hari &amp; Bobot KPI (Total Harus 100%)</h3>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Status Hari</label>
-            <select name="status_hari_ini" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold bg-white">
+            <select name="status_hari_ini" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold bg-white">
               ${['NORMAL', 'PUASA', 'UJIAN', 'LIBUR'].map(st =>
                 `<option value="${st}" ${s.status_hari_ini === st ? 'selected' : ''}>${st}</option>`
               ).join('')}
@@ -807,36 +902,62 @@ function viewAdmin() {
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Ketepatan (%)</label>
-            <input name="bobot_ketepatan_log" type="number" value="${s.bobot_ketepatan_log ?? 35}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+            <input name="bobot_ketepatan_log" type="number" value="${s.bobot_ketepatan_log ?? 35}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Kualitas (%)</label>
-            <input name="bobot_output_kualitas" type="number" value="${s.bobot_output_kualitas ?? 30}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+            <input name="bobot_output_kualitas" type="number" value="${s.bobot_output_kualitas ?? 30}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Disiplin (%)</label>
-            <input name="bobot_disiplin_spotcheck" type="number" value="${s.bobot_disiplin_spotcheck ?? 20}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+            <input name="bobot_disiplin_spotcheck" type="number" value="${s.bobot_disiplin_spotcheck ?? 20}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Berkala (%)</label>
-            <input name="bobot_tugas_berkala" type="number" value="${s.bobot_tugas_berkala ?? 15}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+            <input name="bobot_tugas_berkala" type="number" value="${s.bobot_tugas_berkala ?? 15}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold" />
           </div>
           <div>
             <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Toleransi (Mnt)</label>
-            <input name="toleransi_terlambat_menit" type="number" value="${s.toleransi_terlambat_menit ?? 30}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-bold" />
+            <input name="toleransi_terlambat_menit" type="number" value="${s.toleransi_terlambat_menit ?? 30}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold" />
           </div>
         </div>
-        <button type="submit" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm">
+        <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm">
           Simpan Pengaturan KPI
         </button>
       </form>
 
-      <!-- Tabel Daftar Akun & Edit Hak Akses Level 2 -->
+      <!-- Daftar Akun & Edit Hak Akses Level 2 (Kartu Mobile + Tabel Tablet/Desktop) -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-slate-100">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h3 class="font-bold text-slate-800">Daftar Akun SDM &amp; Hak Akses (${state.sdmList.length} Akun)</h3>
+          <input id="searchAdminSdm" type="text" oninput="filterAdminUsers()" placeholder="Cari nama atau username..."
+            class="w-full sm:w-64 px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-xs" />
         </div>
-        <div class="overflow-x-auto">
+
+        <!-- Kartu Mobile (< 768px) -->
+        <div class="md:hidden divide-y divide-slate-100">
+          ${state.sdmList.map(u => `
+            <div data-search="${esc((u.nama + ' ' + u.username + ' ' + u.bidang_utama).toLowerCase())}" class="admin-user-item p-4 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-bold text-sm text-slate-800 truncate">${esc(u.nama)}</div>
+                  <div class="text-xs text-slate-400">@${esc(u.username)} • ${esc(u.bidang_utama)}</div>
+                </div>
+                <span class="shrink-0 px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                  u.level_akses === '1' ? 'bg-emerald-100 text-emerald-800' :
+                  u.level_akses === '2' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'
+                }">Level ${esc(u.level_akses)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 bg-slate-50 rounded-lg p-2 truncate">Izin: ${esc(u.izin_level2)}</div>
+              <button onclick="openEditAccessModal('${esc(u.id_sdm)}')" class="w-full py-2.5 rounded-xl border border-emeraldDeep text-emeraldDeep active:bg-emeraldDeep active:text-white text-xs font-bold transition">
+                Edit Hak Akses &amp; Peran
+              </button>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Tabel Tablet & Desktop (>= 768px) -->
+        <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-left text-sm">
             <thead>
               <tr class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
@@ -848,7 +969,7 @@ function viewAdmin() {
             </thead>
             <tbody class="divide-y divide-slate-100">
               ${state.sdmList.map(u => `
-                <tr class="hover:bg-slate-50/70">
+                <tr data-search="${esc((u.nama + ' ' + u.username + ' ' + u.bidang_utama).toLowerCase())}" class="admin-user-item hover:bg-slate-50/70">
                   <td class="p-3.5">
                     <div class="font-bold text-slate-800">${esc(u.nama)}</div>
                     <div class="text-xs text-slate-400">@${esc(u.username)} • ${esc(u.bidang_utama)} • <span class="${u.status_aktif === 'AKTIF' ? 'text-emerald-600' : 'text-rose-600'} font-semibold">${esc(u.status_aktif)}</span></div>
@@ -876,7 +997,7 @@ function viewAdmin() {
       </div>
 
       <!-- Jejak Audit -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
         <h3 class="font-bold text-slate-800 mb-3">Jejak Audit Terbaru (Audit Log)</h3>
         <div class="space-y-2 max-h-64 overflow-y-auto text-xs">
           ${state.auditLogs.length === 0 ? `<p class="text-slate-400">Belum ada catatan audit.</p>` : state.auditLogs.map(a => `
@@ -891,6 +1012,13 @@ function viewAdmin() {
   `;
 }
 
+function filterAdminUsers() {
+  const q = (document.getElementById('searchAdminSdm').value || '').toLowerCase();
+  document.querySelectorAll('.admin-user-item').forEach(el => {
+    el.style.display = el.dataset.search.includes(q) ? '' : 'none';
+  });
+}
+
 function openEditAccessModal(idSdm) {
   const u = state.sdmList.find(x => x.id_sdm === idSdm);
   if (!u) return;
@@ -902,13 +1030,13 @@ function openEditAccessModal(idSdm) {
         <h3 class="text-lg font-extrabold text-slate-800">Edit Hak Akses SDM</h3>
         <p class="text-xs text-slate-500">${esc(u.nama)} (@${esc(u.username)})</p>
       </div>
-      <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg">✕</button>
+      <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
     </div>
     <form onsubmit="saveUserAccess(event, '${esc(u.id_sdm)}')" class="space-y-4">
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Level Akses</label>
-          <select name="level_akses" onchange="toggleLvl2Box(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white">
+          <select name="level_akses" onchange="toggleLvl2Box(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white">
             <option value="1" ${u.level_akses === '1' ? 'selected' : ''}>1 · Full Akses</option>
             <option value="2" ${u.level_akses === '2' ? 'selected' : ''}>2 · Terbatas (Bisa Diedit)</option>
             <option value="3" ${u.level_akses === '3' ? 'selected' : ''}>3 · Lihat Laporan Saja</option>
@@ -916,7 +1044,7 @@ function openEditAccessModal(idSdm) {
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Status Akun</label>
-          <select name="status_aktif" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-white">
+          <select name="status_aktif" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white">
             <option value="AKTIF" ${u.status_aktif === 'AKTIF' ? 'selected' : ''}>AKTIF</option>
             <option value="NONAKTIF" ${u.status_aktif !== 'AKTIF' ? 'selected' : ''}>NONAKTIF</option>
           </select>
@@ -927,8 +1055,8 @@ function openEditAccessModal(idSdm) {
       <div id="lvl2PermBox" class="${u.level_akses === '2' ? '' : 'hidden'} bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-2.5">
         <div class="text-xs font-extrabold text-amber-900 uppercase">Centang Izin Menu untuk Level 2</div>
         ${LEVEL2_PERMISSIONS.map(pm => `
-          <label class="flex items-start gap-2.5 cursor-pointer">
-            <input type="checkbox" name="perm" value="${pm.key}" ${currentPerms.includes(pm.key) ? 'checked' : ''} class="mt-1 w-4 h-4 accent-emeraldDeep rounded" />
+          <label class="flex items-start gap-2.5 cursor-pointer py-0.5">
+            <input type="checkbox" name="perm" value="${pm.key}" ${currentPerms.includes(pm.key) ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-emeraldDeep rounded" />
             <div>
               <div class="text-xs font-bold text-slate-800">${pm.label}</div>
               <div class="text-[11px] text-slate-500">${pm.desc}</div>
@@ -939,19 +1067,19 @@ function openEditAccessModal(idSdm) {
 
       <div>
         <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Bidang Utama</label>
-        <input name="bidang_utama" type="text" value="${esc(u.bidang_utama)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        <input name="bidang_utama" type="text" value="${esc(u.bidang_utama)}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
       </div>
       <div>
         <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Kode Peran Ganda (pisahkan koma)</label>
-        <input name="peran_ganda" type="text" value="${esc(u.peran_ganda)}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono" />
+        <input name="peran_ganda" type="text" value="${esc(u.peran_ganda)}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-mono" />
       </div>
       <div>
         <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Reset Password (kosongkan jika tidak diubah)</label>
-        <input name="reset_password" type="password" placeholder="Min. 6 karakter" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+        <input name="reset_password" type="password" placeholder="Min. 6 karakter" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
       </div>
       <div class="flex justify-end gap-2 pt-2">
-        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold">Batal</button>
-        <button type="submit" class="px-5 py-2 rounded-xl bg-emeraldDeep text-white text-sm font-bold">Simpan Perubahan</button>
+        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold">Batal</button>
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-emeraldDeep text-white text-sm font-bold">Simpan Perubahan</button>
       </div>
     </form>
   `);
@@ -989,15 +1117,15 @@ function openAddUserModal() {
   openModal(`
     <div class="flex items-center justify-between mb-4">
       <h3 class="text-lg font-extrabold text-slate-800">Tambah Akun Baru</h3>
-      <button onclick="closeModal()" class="text-slate-400 font-bold text-lg">✕</button>
+      <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
     </div>
     <form onsubmit="submitAddUser(event)" class="space-y-3">
       <input name="nama" required placeholder="Nama Lengkap" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <input name="username" required placeholder="Username login" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
         <input name="password" placeholder="Password (default: alhuda2026)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
       </div>
-      <div class="grid grid-cols-2 gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <select name="level_akses" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
           <option value="2">Level 2 · Terbatas</option>
           <option value="1">Level 1 · Full Akses</option>
@@ -1007,8 +1135,8 @@ function openAddUserModal() {
       </div>
       <input name="peran_ganda" placeholder="Kode Peran (misal: GURU_MAPEL,MUSYRIF_TAHFIDZ)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-mono" />
       <div class="flex justify-end gap-2 pt-2">
-        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm">Batal</button>
-        <button type="submit" class="px-5 py-2 rounded-xl bg-emeraldDeep text-white text-sm font-bold">Buat Akun</button>
+        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm">Batal</button>
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-emeraldDeep text-white text-sm font-bold">Buat Akun</button>
       </div>
     </form>
   `);
@@ -1054,14 +1182,14 @@ function openPasswordModal() {
   openModal(`
     <div class="flex items-center justify-between mb-4">
       <h3 class="text-lg font-extrabold text-slate-800">Ganti Password Pribadi</h3>
-      <button onclick="closeModal()" class="text-slate-400 font-bold text-lg">✕</button>
+      <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
     </div>
     <form onsubmit="submitChangePassword(event)" class="space-y-3">
       <input name="oldPassword" type="password" required placeholder="Password Lama" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
       <input name="newPassword" type="password" required minlength="6" placeholder="Password Baru (minimal 6 karakter)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
       <div class="flex justify-end gap-2 pt-2">
-        <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm">Batal</button>
-        <button type="submit" class="px-5 py-2 rounded-xl bg-emeraldDeep text-white text-sm font-bold">Perbarui</button>
+        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm">Batal</button>
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-emeraldDeep text-white text-sm font-bold">Perbarui</button>
       </div>
     </form>
   `);
@@ -1080,8 +1208,13 @@ async function submitChangePassword(e) {
   showToast(res.message, 'success');
 }
 
-async function refreshAllData() {
-  const init = await apiCall('getInitData', {}, true);
+async function manualRefresh() {
+  await refreshAllData(false);
+  showToast('Data berhasil disinkronkan dengan server.', 'success');
+}
+
+async function refreshAllData(silent = true) {
+  const init = await apiCall('getInitData', {}, silent);
   if (init && init.ok) {
     state.user = init.user;
     state.server = init.server;
@@ -1104,10 +1237,10 @@ async function refreshAllData() {
 
 function statCard(title, val, sub, colorClass) {
   return `
-    <div class="print-card bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">${title}</div>
-      <div class="text-2xl font-extrabold mt-1 ${colorClass}">${val}</div>
-      <div class="text-xs text-slate-500 mt-0.5">${sub}</div>
+    <div class="print-card bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-sm">
+      <div class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400 leading-tight">${title}</div>
+      <div class="text-xl sm:text-2xl font-extrabold mt-1 ${colorClass}">${val}</div>
+      <div class="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate">${sub}</div>
     </div>
   `;
 }
@@ -1119,7 +1252,7 @@ function predikatBadge(p) {
     'Perlu Pembinaan': 'bg-amber-100 text-amber-800',
     'Peringatan': 'bg-rose-100 text-rose-800'
   };
-  return `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${map[p] || 'bg-slate-100 text-slate-700'}">${esc(p)}</span>`;
+  return `<span class="inline-block px-2.5 py-0.5 sm:py-1 rounded-full text-[11px] sm:text-xs font-bold ${map[p] || 'bg-slate-100 text-slate-700'}">${esc(p)}</span>`;
 }
 
 function detectCurrentBlok(hhmm) {

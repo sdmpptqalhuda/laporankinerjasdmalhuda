@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#064E3B" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -26,11 +26,17 @@
     };
   </script>
   <style>
-    body { background-color: #F8FAFC; color: #0F172A; -webkit-tap-highlight-color: transparent; }
+    body {
+      background-color: #F8FAFC;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
     .no-scrollbar::-webkit-scrollbar { display: none; }
+    .safe-bottom { padding-bottom: max(0.45rem, env(safe-area-inset-bottom)); }
     @media print {
       .no-print { display: none !important; }
-      body { background: #FFFFFF !important; }
+      body { background: #FFFFFF !important; padding-bottom: 0 !important; }
       #mainContent { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
       .print-card { box-shadow: none !important; border: 1px solid #CBD5E1 !important; break-inside: avoid; }
     }
@@ -52,9 +58,16 @@
   </div>
 
   <!-- ================= HALAMAN LOGIN ================= -->
-  <section id="loginView" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-emeraldDeep via-emerald-900 to-slate-900">
-    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-white/10">
-      <div class="bg-emeraldDeep px-7 pt-8 pb-6 text-white relative">
+  <section id="loginView" class="relative min-h-screen flex items-center justify-center p-4 sm:p-6 overflow-hidden bg-emeraldDeep">
+    <!-- Foto Background Pesantren -->
+    <img src="./bg-login.jpg" alt="" class="absolute inset-0 w-full h-full object-cover object-[center_42%] scale-[1.02] pointer-events-none select-none" />
+    <!-- Layer Harmonisasi Hijau Zamrud & Transparansi Seimbang -->
+    <div class="absolute inset-0 bg-emeraldDeep/30 mix-blend-multiply pointer-events-none"></div>
+    <div class="absolute inset-0 bg-gradient-to-br from-[#064E3B]/55 via-[#064E3B]/35 to-[#022C22]/65 pointer-events-none"></div>
+
+    <!-- Kartu Login -->
+    <div class="relative z-10 w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-[0_25px_60px_-15px_rgba(2,44,34,0.65)] overflow-hidden border border-white/40">
+      <div class="bg-gradient-to-r from-emeraldDeep to-emeraldMid px-6 sm:px-7 pt-7 pb-6 text-white relative">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-semibold mb-3">
           <span>●</span> PPTQ AL HUDA TASIKMALAYA
         </div>
@@ -62,18 +75,18 @@
         <p class="text-emerald-100/80 text-sm mt-1">Sistem Kontrol Pembina, Guru &amp; Halaqoh Al-Qur'an</p>
       </div>
 
-      <form id="loginForm" class="p-7 space-y-4">
+      <form id="loginForm" class="p-6 sm:p-7 space-y-4">
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Username</label>
           <input id="loginUsername" type="text" required autocomplete="username" placeholder="Contoh: admin, nasir, fachri, yayasan"
-            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emeraldDeep focus:ring-2 focus:ring-emeraldDeep/20 outline-none text-sm font-medium" />
+            class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emeraldDeep focus:ring-2 focus:ring-emeraldDeep/20 outline-none text-base sm:text-sm font-medium bg-white" />
         </div>
         <div>
           <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Password</label>
           <div class="relative">
             <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Masukkan password"
-              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emeraldDeep focus:ring-2 focus:ring-emeraldDeep/20 outline-none text-sm font-medium pr-16" />
-            <button type="button" onclick="togglePass()" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 hover:text-emeraldDeep">Lihat</button>
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-emeraldDeep focus:ring-2 focus:ring-emeraldDeep/20 outline-none text-base sm:text-sm font-medium pr-16 bg-white" />
+            <button type="button" onclick="togglePass()" class="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-1 text-xs font-semibold text-slate-500 hover:text-emeraldDeep">Lihat</button>
           </div>
         </div>
         <button type="submit"
@@ -96,7 +109,7 @@
   <!-- ================= SHELL APLIKASI UTAMA ================= -->
   <div id="appShell" class="hidden min-h-screen flex flex-col lg:flex-row">
 
-    <!-- SIDEBAR DESKTOP -->
+    <!-- SIDEBAR DESKTOP (>= 1024px) -->
     <aside class="no-print hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-emeraldDeep text-white">
       <div class="p-6 border-b border-white/10">
         <div class="text-xs font-bold tracking-widest text-amber-400 uppercase">PPTQ Al Huda</div>
@@ -104,37 +117,39 @@
         <div id="sideUserBadge" class="mt-3 p-3 rounded-xl bg-white/10 text-xs"></div>
       </div>
       <nav id="desktopNav" class="flex-1 p-4 space-y-1 overflow-y-auto"></nav>
-      <div class="p-4 border-t border-white/10 space-y-2">
-        <button onclick="openPasswordModal()" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-emerald-100 hover:bg-white/10 transition">Ganti Password</button>
+      <div class="p-4 border-t border-white/10 space-y-1.5">
+        <button onclick="manualRefresh()" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-amber-300 hover:bg-white/10 transition">↻ Sinkronkan Data</button>
+        <button onclick="openPasswordModal()" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-emerald-100 hover:bg-white/10 transition">🔑 Ganti Password</button>
         <button onclick="logout()" class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold text-rose-200 hover:bg-rose-500/20 transition">Keluar Aplikasi</button>
       </div>
     </aside>
 
-    <!-- HEADER MOBILE -->
-    <header class="no-print lg:hidden sticky top-0 z-30 bg-emeraldDeep text-white px-4 py-3 flex items-center justify-between shadow-md">
-      <div>
+    <!-- HEADER MOBILE & TABLET (< 1024px) -->
+    <header class="no-print lg:hidden sticky top-0 z-30 bg-emeraldDeep text-white px-4 sm:px-6 py-3 flex items-center justify-between gap-2 shadow-md">
+      <div class="min-w-0">
         <div class="text-[10px] font-bold tracking-wider text-amber-300 uppercase">SIM-Kinerja PPTQ Al Huda</div>
-        <div id="mobileUserName" class="text-sm font-bold truncate max-w-[210px]">Memuat...</div>
+        <div id="mobileUserName" class="text-sm sm:text-base font-bold truncate max-w-[185px] sm:max-w-[360px]">Memuat...</div>
       </div>
-      <div class="flex items-center gap-2">
-        <span id="mobileLevelPill" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-white/15"></span>
-        <button onclick="openPasswordModal()" title="Ganti Password" class="p-2 rounded-lg bg-white/10 text-xs font-bold">🔑</button>
-        <button onclick="logout()" title="Keluar" class="px-2.5 py-1.5 rounded-lg bg-rose-500/80 text-xs font-bold">Keluar</button>
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <span id="mobileLevelPill" class="px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-bold bg-white/15"></span>
+        <button onclick="manualRefresh()" title="Sinkronkan Data" class="w-9 h-9 flex items-center justify-center rounded-xl bg-white/10 active:bg-white/20 text-sm font-bold">↻</button>
+        <button onclick="openPasswordModal()" title="Ganti Password" class="w-9 h-9 flex items-center justify-center rounded-xl bg-white/10 active:bg-white/20 text-xs font-bold">🔑</button>
+        <button onclick="logout()" title="Keluar" class="h-9 px-3 rounded-xl bg-rose-500/85 active:bg-rose-600 text-xs font-bold">Keluar</button>
       </div>
     </header>
 
     <!-- KONTEN UTAMA -->
-    <main id="mainContent" class="flex-1 lg:ml-64 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-10 max-w-6xl w-full mx-auto">
+    <main id="mainContent" class="flex-1 lg:ml-64 p-4 sm:p-6 lg:p-8 pb-28 lg:pb-10 max-w-6xl w-full mx-auto">
       <div id="viewContainer"></div>
     </main>
 
-    <!-- BOTTOM NAV MOBILE -->
-    <nav id="mobileNav" class="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 flex justify-around items-center py-2 px-1 shadow-[0_-4px_12px_rgba(0,0,0,0.05)]"></nav>
+    <!-- BOTTOM NAV MOBILE & TABLET (< 1024px — MENAMPILKAN SELURUH MENU TANPA TERPOTONG) -->
+    <nav id="mobileNav" class="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1.5 pt-1.5 safe-bottom shadow-[0_-4px_16px_rgba(15,23,42,0.06)]"></nav>
   </div>
 
-  <!-- MODAL GENERIK (EDIT AKSES LEVEL 2 / GANTI PASSWORD) -->
-  <div id="modalBackdrop" onclick="if(event.target===this) closeModal()" class="no-print fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden items-center justify-center p-4">
-    <div id="modalCard" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6"></div>
+  <!-- MODAL GENERIK (DETAIL RAPOR / EDIT AKSES LEVEL 2 / GANTI PASSWORD) -->
+  <div id="modalBackdrop" onclick="if(event.target===this) closeModal()" class="no-print fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 hidden items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modalCard" class="bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 pb-8 sm:pb-6"></div>
   </div>
 
   <script src="app.js"></script>
