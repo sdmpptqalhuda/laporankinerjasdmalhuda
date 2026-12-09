@@ -24,6 +24,7 @@ const state = {
   server: { date: '', time: '', month: '' },
   settings: {},
   tasks: [],
+  allSop: [],
   todayLogs: [],
   myBerkala: [],
   sdmList: [],
@@ -31,7 +32,10 @@ const state = {
   kpiReport: null,
   auditLogs: [],
   activeTab: 'dashboard',
+  adminSubTab: 'users',
   activeBlok: 'PAGI',
+  sopFilterBlok: 'SEMUA',
+  sopFilterPeran: 'SEMUA',
   selectedMonth: ''
 };
 
@@ -104,6 +108,8 @@ async function bootstrapApp() {
   state.server = init.server;
   state.settings = init.settings;
   state.tasks = init.tasks || [];
+    state.allSop = init.allSop || [];
+  state.allSop = init.allSop || [];
   state.todayLogs = init.todayLogs || [];
   state.myBerkala = init.myBerkala || [];
   state.sdmList = init.sdmList || [];
@@ -164,7 +170,11 @@ function getAllowedNav() {
   if (can('tugas_berkala')) items.push({ id: 'berkala', label: 'Berkala', shortLabel: 'Berkala', icon: '🗓️' });
   if (can('spot_check') || can('verifikasi_tim')) items.push({ id: 'kontrol', label: 'Kontrol', shortLabel: 'Kontrol', icon: '🛡️' });
   items.push({ id: 'rapor', label: 'Rapor KPI', shortLabel: 'Rapor', icon: '📊' });
-  if (state.user.level_akses === '1') items.push({ id: 'admin', label: 'Akses & KPI', shortLabel: 'Admin', icon: '⚙️' });
+  if (state.user.level_akses === '1') {
+    items.push({ id: 'admin', label: 'Akses & KPI', shortLabel: 'Admin', icon: '⚙️' });
+  } else if (can('kelola_master')) {
+    items.push({ id: 'sop_master', label: 'Master SOP', shortLabel: 'SOP', icon: '📋' });
+  }
   return items;
 }
 
@@ -235,6 +245,7 @@ function renderView() {
     case 'kontrol':    el.innerHTML = viewKontrol(); break;
     case 'rapor':      el.innerHTML = viewRapor(); break;
     case 'admin':      el.innerHTML = viewAdmin(); break;
+    case 'sop_master': el.innerHTML = viewSopOnlyPage(); break;
   }
 }
 
@@ -256,18 +267,23 @@ function viewDashboard() {
       <!-- Banner Selamat Datang -->
       <div class="bg-gradient-to-r from-emeraldDeep to-emeraldMid text-white rounded-3xl p-5 sm:p-6 shadow-md relative overflow-hidden">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div>
-            <div class="inline-flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-bold px-3 py-1 rounded-full bg-white/15 text-amber-300 mb-2">
-              <span>Status: ${esc(statusHari)}</span>
-              <span>•</span>
-              <span>${esc(state.server.date)} (${esc(state.server.time)} WIB)</span>
+          <div class="flex items-start sm:items-center gap-3.5 sm:gap-4">
+            <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white p-1.5 shadow-md border border-amber-300/40 shrink-0 flex items-center justify-center">
+              <img src="./logo-alhuda.png" alt="Logo PPTQ Al Huda" class="w-full h-full object-contain" />
             </div>
-            <h2 class="text-xl sm:text-2xl font-extrabold leading-snug">Assalamu'alaikum, ${esc(u.nama)}</h2>
-            <p class="text-emerald-100/85 text-xs sm:text-sm mt-1">
-              ${u.level_akses === '3'
-                ? 'Anda masuk dalam Mode Lihat Laporan (Read-Only). Seluruh data KPI ditampilkan secara real-time.'
-                : 'Peran aktif: ' + esc(u.peran_ganda || 'Manajemen')}
-            </p>
+            <div class="min-w-0">
+              <div class="inline-flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-bold px-3 py-1 rounded-full bg-white/15 text-amber-300 mb-1.5">
+                <span>Status: ${esc(statusHari)}</span>
+                <span>•</span>
+                <span>${esc(state.server.date)} (${esc(state.server.time)} WIB)</span>
+              </div>
+              <h2 class="text-lg sm:text-2xl font-extrabold leading-snug">Assalamu'alaikum, ${esc(u.nama)}</h2>
+              <p class="text-emerald-100/85 text-xs sm:text-sm mt-0.5">
+                ${u.level_akses === '3'
+                  ? 'Anda masuk dalam Mode Lihat Laporan (Read-Only). Seluruh data KPI ditampilkan secara real-time.'
+                  : 'Peran aktif: ' + esc(u.peran_ganda || 'Manajemen')}
+              </p>
+            </div>
           </div>
           ${can('log_harian') && totalTasks > 0 ? `
             <button onclick="switchTab('log_harian')" class="w-full md:w-auto shrink-0 bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-slate-950 font-bold text-sm px-5 py-3.5 rounded-xl shadow transition text-center">
@@ -700,10 +716,13 @@ function viewRapor() {
   return `
     <div class="space-y-6">
       <!-- Kop Cetak (Hanya Tampil di PDF / Print) -->
-      <div class="hidden print:block border-b-2 border-emeraldDeep pb-3 mb-4">
-        <div class="text-xs font-bold uppercase tracking-widest text-emeraldDeep">Pondok Pesantren Tahfidzul Qur'an (PPTQ) Al Huda</div>
-        <h1 class="text-2xl font-extrabold text-slate-900">Laporan Evaluasi Kinerja SDM (KPI)</h1>
-        <p class="text-xs text-slate-600">Periode: ${esc(state.selectedMonth)} • Hari Aktif Tercatat: ${kpi.hari_aktif || 1} hari</p>
+      <div class="hidden print:flex items-center gap-4 border-b-2 border-emeraldDeep pb-3 mb-4">
+        <img src="./logo-alhuda.png" alt="Logo PPTQ Al Huda" class="w-16 h-16 object-contain" />
+        <div>
+          <div class="text-xs font-bold uppercase tracking-widest text-emeraldDeep">Pondok Pesantren Tahfidzul Qur'an (PPTQ) Al Huda Tasikmalaya</div>
+          <h1 class="text-2xl font-extrabold text-slate-900">Laporan Evaluasi Kinerja SDM (KPI)</h1>
+          <p class="text-xs text-slate-600">Periode: ${esc(state.selectedMonth)} • Hari Aktif Tercatat: ${kpi.hari_aktif || 1} hari</p>
+        </div>
       </div>
 
       <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -871,23 +890,90 @@ function filterRaporList() {
 }
 
 /* ============================================================================
- * VIEW 6: PANEL ADMIN (KHUSUS LEVEL 1 — EDIT AKSES LEVEL 2 & BOBOT KPI)
+ * VIEW 6: PANEL ADMIN (AKSES 3 LEVEL, BOBOT KPI & MANAJEMEN MASTER SOP/JOBDESK)
  * ============================================================================ */
 
-function viewAdmin() {
-  const s = state.settings;
+function getKnownRoleCodes() {
+  const baseRoles = [
+    'TIM_KANTOR', 'MUSYRIF_TAHFIDZ', 'TIM_TAHFIDZ', 'SEKBEN_KESANTRIAN',
+    'KEBERSIHAN', 'KESEHATAN', 'DAPUR', 'TAMU', 'KEAMANAN', 'OLAHRAGA',
+    'BAHASA', 'TAMIR', 'SARPRA', 'MUSYRIF_KAMAR', 'MUSYRIF_RTQ',
+    'WAFA', 'BAQQOOLAH', 'MEDIA', 'GURU_MAPEL', 'WALAS', 'NASYAT',
+    'MUDIR', 'KEPSEK', 'KABID_SDM', 'KABID_AKADEMIK', 'KABID_QURAN',
+    'KEPALA_KESANTRIAN', 'KEPALA_RTQ', 'BENDAHARA'
+  ];
+  const set = new Set(baseRoles);
+  (state.allSop || []).forEach(t => {
+    if (t.peran_terkait) set.add(String(t.peran_terkait).trim().toUpperCase());
+  });
+  (state.sdmList || []).forEach(u => {
+    String(u.peran_ganda || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean).forEach(r => set.add(r));
+  });
+  return Array.from(set).sort();
+}
+
+function viewSopOnlyPage() {
   return `
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 class="text-xl font-extrabold text-slate-800">Manajemen Akses 3 Level &amp; Pengaturan KPI</h2>
-          <p class="text-xs text-slate-500">Khusus Level 1 (Full Akses). Edit hak akses akun Level 2 kapan saja secara instan.</p>
+          <h2 class="text-xl font-extrabold text-slate-800">Manajemen Tugas &amp; Jobdesk (Master SOP)</h2>
+          <p class="text-xs text-slate-500">Tambah, ubah jadwal jam, atau hapus daftar tugas harian yang muncul di akun SDM.</p>
         </div>
-        <button onclick="openAddUserModal()" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-emeraldDeep text-white font-bold text-sm hover:bg-emerald-800">
-          + Tambah Akun Baru
+        <button onclick="openSopModal()" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-emeraldDeep text-white font-bold text-sm hover:bg-emerald-800 shadow-sm">
+          + Tambah Tugas SOP
+        </button>
+      </div>
+      ${renderSopManagerBlock()}
+    </div>
+  `;
+}
+
+function viewAdmin() {
+  const isUsersTab = state.adminSubTab !== 'sop';
+  return `
+    <div class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-extrabold text-slate-800">Panel Kontrol Admin &amp; Master Data</h2>
+          <p class="text-xs text-slate-500">Kelola hak akses 3 level, jabatan SDM, bobot KPI, serta katalog tugas &amp; jobdesk SOP.</p>
+        </div>
+        <div class="flex gap-2">
+          ${isUsersTab ? `
+            <button onclick="openAddUserModal()" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-emeraldDeep text-white font-bold text-sm hover:bg-emerald-800 shadow-sm">
+              + Tambah Akun Baru
+            </button>
+          ` : `
+            <button onclick="openSopModal()" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-emeraldDeep text-white font-bold text-sm hover:bg-emerald-800 shadow-sm">
+              + Tambah Tugas SOP
+            </button>
+          `}
+        </div>
+      </div>
+
+      <!-- Sub-Tab Navigasi Panel Admin -->
+      <div class="grid grid-cols-2 gap-2 bg-slate-200/70 p-1.5 rounded-2xl">
+        <button onclick="state.adminSubTab='users'; renderView();" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
+          isUsersTab ? 'bg-white text-emeraldDeep shadow-sm' : 'text-slate-600 hover:text-slate-800'
+        }">
+          👥 Akun SDM &amp; Bobot KPI (${state.sdmList.length})
+        </button>
+        <button onclick="state.adminSubTab='sop'; renderView();" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition ${
+          !isUsersTab ? 'bg-white text-emeraldDeep shadow-sm' : 'text-slate-600 hover:text-slate-800'
+        }">
+          📋 Tugas &amp; Jobdesk SOP (${state.allSop.length})
         </button>
       </div>
 
+      ${isUsersTab ? renderUsersAndKpiBlock() : renderSopManagerBlock()}
+    </div>
+  `;
+}
+
+function renderUsersAndKpiBlock() {
+  const s = state.settings;
+  return `
+    <div class="space-y-6">
       <!-- Pengaturan Bobot KPI & Status Hari -->
       <form onsubmit="submitSettingsForm(event)" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
         <h3 class="font-bold text-slate-800">Pengaturan Status Hari &amp; Bobot KPI (Total Harus 100%)</h3>
@@ -926,18 +1012,18 @@ function viewAdmin() {
         </button>
       </form>
 
-      <!-- Daftar Akun & Edit Hak Akses Level 2 (Kartu Mobile + Tabel Tablet/Desktop) -->
+      <!-- Daftar Akun & Edit Hak Akses Level 2 -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h3 class="font-bold text-slate-800">Daftar Akun SDM &amp; Hak Akses (${state.sdmList.length} Akun)</h3>
-          <input id="searchAdminSdm" type="text" oninput="filterAdminUsers()" placeholder="Cari nama atau username..."
+          <h3 class="font-bold text-slate-800">Daftar Akun SDM, Jabatan &amp; Hak Akses (${state.sdmList.length} Akun)</h3>
+          <input id="searchAdminSdm" type="text" oninput="filterAdminUsers()" placeholder="Cari nama, username, atau peran..."
             class="w-full sm:w-64 px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-xs" />
         </div>
 
         <!-- Kartu Mobile (< 768px) -->
         <div class="md:hidden divide-y divide-slate-100">
           ${state.sdmList.map(u => `
-            <div data-search="${esc((u.nama + ' ' + u.username + ' ' + u.bidang_utama).toLowerCase())}" class="admin-user-item p-4 space-y-2.5">
+            <div data-search="${esc((u.nama + ' ' + u.username + ' ' + u.bidang_utama + ' ' + u.peran_ganda).toLowerCase())}" class="admin-user-item p-4 space-y-2.5">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                   <div class="font-bold text-sm text-slate-800 truncate">${esc(u.nama)}</div>
@@ -948,9 +1034,9 @@ function viewAdmin() {
                   u.level_akses === '2' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'
                 }">Level ${esc(u.level_akses)}</span>
               </div>
-              <div class="text-[11px] text-slate-500 bg-slate-50 rounded-lg p-2 truncate">Izin: ${esc(u.izin_level2)}</div>
+              <div class="text-[11px] text-slate-600 bg-slate-50 rounded-lg p-2 font-mono truncate">Peran: ${esc(u.peran_ganda || '-')}</div>
               <button onclick="openEditAccessModal('${esc(u.id_sdm)}')" class="w-full py-2.5 rounded-xl border border-emeraldDeep text-emeraldDeep active:bg-emeraldDeep active:text-white text-xs font-bold transition">
-                Edit Hak Akses &amp; Peran
+                Edit Jabatan &amp; Hak Akses
               </button>
             </div>
           `).join('')}
@@ -963,13 +1049,13 @@ function viewAdmin() {
               <tr class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
                 <th class="p-3.5">Nama &amp; Username</th>
                 <th class="p-3.5">Level Akses</th>
-                <th class="p-3.5">Izin Aktif (Level 2) / Peran</th>
+                <th class="p-3.5">Peran Ganda &amp; Izin Aktif</th>
                 <th class="p-3.5 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               ${state.sdmList.map(u => `
-                <tr data-search="${esc((u.nama + ' ' + u.username + ' ' + u.bidang_utama).toLowerCase())}" class="admin-user-item hover:bg-slate-50/70">
+                <tr data-search="${esc((u.nama + ' ' + u.username + ' ' + u.bidang_utama + ' ' + u.peran_ganda).toLowerCase())}" class="admin-user-item hover:bg-slate-50/70">
                   <td class="p-3.5">
                     <div class="font-bold text-slate-800">${esc(u.nama)}</div>
                     <div class="text-xs text-slate-400">@${esc(u.username)} • ${esc(u.bidang_utama)} • <span class="${u.status_aktif === 'AKTIF' ? 'text-emerald-600' : 'text-rose-600'} font-semibold">${esc(u.status_aktif)}</span></div>
@@ -981,12 +1067,12 @@ function viewAdmin() {
                     }">${esc(levelLabel(u.level_akses))}</span>
                   </td>
                   <td class="p-3.5 max-w-xs">
-                    <div class="text-xs text-slate-600 truncate">${esc(u.izin_level2)}</div>
-                    <div class="text-[11px] text-slate-400 truncate">${esc(u.peran_ganda)}</div>
+                    <div class="text-xs font-mono text-slate-700 truncate">${esc(u.peran_ganda || '-')}</div>
+                    <div class="text-[11px] text-slate-400 truncate">Izin: ${esc(u.izin_level2)}</div>
                   </td>
                   <td class="p-3.5 text-right">
                     <button onclick="openEditAccessModal('${esc(u.id_sdm)}')" class="px-3 py-1.5 rounded-lg border border-emeraldDeep text-emeraldDeep hover:bg-emeraldDeep hover:text-white text-xs font-bold transition">
-                      Edit Akses
+                      Edit Jabatan &amp; Akses
                     </button>
                   </td>
                 </tr>
@@ -1012,11 +1098,358 @@ function viewAdmin() {
   `;
 }
 
+function renderSopManagerBlock() {
+  const uniquePeran = Array.from(new Set((state.allSop || []).map(t => t.peran_terkait).filter(Boolean))).sort();
+  const filteredSop = (state.allSop || []).filter(t => {
+    const matchBlok = state.sopFilterBlok === 'SEMUA' || t.blok_waktu === state.sopFilterBlok;
+    const matchPeran = state.sopFilterPeran === 'SEMUA' || t.peran_terkait === state.sopFilterPeran;
+    return matchBlok && matchPeran;
+  });
+
+  return `
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <!-- Bar Filter & Pencarian SOP -->
+      <div class="p-4 border-b border-slate-100 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-slate-800">Katalog Tugas &amp; Jobdesk Harian (${filteredSop.length} dari ${state.allSop.length} Tugas)</h3>
+            <p class="text-[11px] text-slate-500">Setiap perubahan di sini langsung memperbarui daftar tugas harian pada akun SDM terkait.</p>
+          </div>
+          <button onclick="openSopModal()" class="sm:hidden w-full py-2.5 rounded-xl bg-emeraldDeep text-white font-bold text-xs">
+            + Tambah Tugas SOP Baru
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input id="searchSopInput" type="text" oninput="filterSopList()" placeholder="Cari nama tugas atau kode SOP..."
+            class="px-3 py-2.5 rounded-xl border border-slate-200 text-base sm:text-xs" />
+          <select onchange="state.sopFilterBlok=this.value; renderView();" class="px-3 py-2.5 rounded-xl border border-slate-200 text-base sm:text-xs font-semibold bg-white">
+            <option value="SEMUA" ${state.sopFilterBlok === 'SEMUA' ? 'selected' : ''}>Semua Blok Waktu</option>
+            <option value="PAGI" ${state.sopFilterBlok === 'PAGI' ? 'selected' : ''}>Blok PAGI (03.00–09.30)</option>
+            <option value="SIANG" ${state.sopFilterBlok === 'SIANG' ? 'selected' : ''}>Blok SIANG (12.00–14.30)</option>
+            <option value="SORE" ${state.sopFilterBlok === 'SORE' ? 'selected' : ''}>Blok SORE (15.30–18.30)</option>
+            <option value="MALAM" ${state.sopFilterBlok === 'MALAM' ? 'selected' : ''}>Blok MALAM (18.45–22.15)</option>
+          </select>
+          <select onchange="state.sopFilterPeran=this.value; renderView();" class="px-3 py-2.5 rounded-xl border border-slate-200 text-base sm:text-xs font-semibold bg-white">
+            <option value="SEMUA" ${state.sopFilterPeran === 'SEMUA' ? 'selected' : ''}>Semua Kode Peran / Divisi</option>
+            ${uniquePeran.map(pr => `<option value="${esc(pr)}" ${state.sopFilterPeran === pr ? 'selected' : ''}>${esc(pr)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      ${filteredSop.length === 0 ? `
+        <div class="p-8 text-center text-sm text-slate-500">Tidak ada tugas SOP yang cocok dengan filter saat ini.</div>
+      ` : `
+        <!-- Tampilan Kartu Mobile (< 768px) -->
+        <div class="md:hidden divide-y divide-slate-100">
+          ${filteredSop.map(t => `
+            <div data-search="${esc((t.id_tugas + ' ' + t.kode_sop + ' ' + t.peran_terkait + ' ' + t.nama_tugas).toLowerCase())}" class="sop-row-item p-4 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md bg-emeraldDeep text-white text-[10px] font-bold">SOP ${esc(t.kode_sop)}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[10px] font-bold">${esc(t.peran_terkait)}</span>
+                  ${t.khusus_puasa === 'YA' ? '<span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-bold">PUASA</span>' : ''}
+                </div>
+                <span class="text-[11px] font-bold text-amber-700">${esc(t.blok_waktu)} • ${esc(t.jam_mulai)}–${esc(t.jam_tutup)}</span>
+              </div>
+              <div class="text-sm font-semibold text-slate-800 leading-snug">${esc(t.nama_tugas)}</div>
+              ${t.butuh_output === 'YA' ? `<div class="text-[11px] text-emerald-700 font-medium">📊 Wajib angka output: <b>${esc(t.label_output)}</b></div>` : ''}
+              <div class="flex gap-2 pt-1">
+                <button onclick="openSopModal('${esc(t.id_tugas)}')" class="flex-1 py-2 rounded-xl border border-emeraldDeep text-emeraldDeep text-xs font-bold active:bg-emeraldDeep active:text-white">
+                  Edit Tugas
+                </button>
+                <button onclick="confirmDeleteSop('${esc(t.id_tugas)}')" class="px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold active:bg-rose-600 active:text-white">
+                  Hapus
+                </button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Tampilan Tabel Tablet & Desktop (>= 768px) -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+                <th class="p-3.5">SOP / Peran</th>
+                <th class="p-3.5">Blok &amp; Jam</th>
+                <th class="p-3.5">Rincian Tugas &amp; Jobdesk</th>
+                <th class="p-3.5">Output</th>
+                <th class="p-3.5 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filteredSop.map(t => `
+                <tr data-search="${esc((t.id_tugas + ' ' + t.kode_sop + ' ' + t.peran_terkait + ' ' + t.nama_tugas).toLowerCase())}" class="sop-row-item hover:bg-slate-50/70">
+                  <td class="p-3.5 whitespace-nowrap">
+                    <div class="flex items-center gap-1.5">
+                      <span class="px-2 py-0.5 rounded bg-emeraldDeep text-white text-[11px] font-bold">SOP ${esc(t.kode_sop)}</span>
+                      <span class="text-[11px] text-slate-400 font-mono">${esc(t.id_tugas)}</span>
+                    </div>
+                    <div class="font-mono text-xs font-bold text-slate-700 mt-1">${esc(t.peran_terkait)}</div>
+                    ${t.khusus_puasa === 'YA' ? '<span class="inline-block mt-1 px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">KHUSUS PUASA</span>' : ''}
+                  </td>
+                  <td class="p-3.5 whitespace-nowrap">
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">${esc(t.blok_waktu)}</span>
+                    <div class="text-xs font-semibold text-amber-700 mt-1">${esc(t.jam_mulai)} – ${esc(t.jam_tutup)}</div>
+                  </td>
+                  <td class="p-3.5 max-w-md">
+                    <div class="font-medium text-slate-800 leading-snug">${esc(t.nama_tugas)}</div>
+                  </td>
+                  <td class="p-3.5 text-xs">
+                    ${t.butuh_output === 'YA'
+                      ? `<span class="text-emerald-700 font-semibold">Ya: ${esc(t.label_output)}</span>`
+                      : `<span class="text-slate-400">Ceklis saja</span>`}
+                  </td>
+                  <td class="p-3.5 text-right whitespace-nowrap space-x-1.5">
+                    <button onclick="openSopModal('${esc(t.id_tugas)}')" class="px-3 py-1.5 rounded-lg border border-emeraldDeep text-emeraldDeep hover:bg-emeraldDeep hover:text-white text-xs font-bold transition">
+                      Edit
+                    </button>
+                    <button onclick="confirmDeleteSop('${esc(t.id_tugas)}')" class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-600 hover:text-white text-xs font-bold transition">
+                      Hapus
+                    </button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function filterSopList() {
+  const q = (document.getElementById('searchSopInput').value || '').toLowerCase();
+  document.querySelectorAll('.sop-row-item').forEach(el => {
+    el.style.display = el.dataset.search.includes(q) ? '' : 'none';
+  });
+}
+
+function openSopModal(idTugas = null) {
+  const isEdit = Boolean(idTugas);
+  const t = isEdit ? (state.allSop || []).find(x => x.id_tugas === idTugas) : {
+    id_tugas: '',
+    kode_sop: '',
+    peran_terkait: 'TIM_KANTOR',
+    blok_waktu: 'PAGI',
+    nama_tugas: '',
+    jam_mulai: '07:30',
+    jam_tutup: '09:30',
+    butuh_output: 'TIDAK',
+    label_output: '',
+    khusus_puasa: 'TIDAK'
+  };
+  if (!t) return;
+
+  const roleCodes = getKnownRoleCodes();
+  const isCustomRole = isEdit && t.peran_terkait && !roleCodes.includes(t.peran_terkait);
+
+  openModal(`
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h3 class="text-lg font-extrabold text-slate-800">${isEdit ? 'Edit Tugas & Jobdesk SOP' : 'Tambah Tugas & Jobdesk Baru'}</h3>
+        <p class="text-xs text-slate-500">${isEdit ? 'ID Tugas: ' + esc(t.id_tugas) : 'Tugas baru otomatis muncul di akun SDM pemilik peran terkait.'}</p>
+      </div>
+      <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+    </div>
+
+    <form onsubmit="saveSopTask(event, '${esc(t.id_tugas)}')" class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Kode SOP / Divisi</label>
+          <input name="kode_sop" type="text" required value="${esc(t.kode_sop)}" placeholder="Contoh: A, B, N, T, KBM"
+            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-bold uppercase" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Blok Waktu</label>
+          <select name="blok_waktu" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold bg-white">
+            <option value="PAGI" ${t.blok_waktu === 'PAGI' ? 'selected' : ''}>PAGI (03.00–09.30)</option>
+            <option value="SIANG" ${t.blok_waktu === 'SIANG' ? 'selected' : ''}>SIANG (12.00–14.30)</option>
+            <option value="SORE" ${t.blok_waktu === 'SORE' ? 'selected' : ''}>SORE (15.30–18.30)</option>
+            <option value="MALAM" ${t.blok_waktu === 'MALAM' ? 'selected' : ''}>MALAM (18.45–22.15)</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Kode Peran / Jabatan Terkait</label>
+        <select name="peran_select" onchange="toggleCustomPeranInput(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-mono font-semibold bg-white">
+          ${roleCodes.map(rc => `<option value="${esc(rc)}" ${t.peran_terkait === rc ? 'selected' : ''}>${esc(rc)}</option>`).join('')}
+          <option value="__CUSTOM__" ${isCustomRole ? 'selected' : ''}>+ Buat Kode Peran Baru (misal: MARBOT, P3)...</option>
+        </select>
+        <input id="customPeranInput" name="peran_custom" type="text" value="${isCustomRole ? esc(t.peran_terkait) : ''}"
+          placeholder="Tulis kode peran baru (HURUF_KAPITAL)"
+          class="${isCustomRole ? '' : 'hidden'} mt-2 w-full px-3 py-2.5 rounded-xl border border-amber-300 bg-amber-50/50 text-sm font-mono uppercase" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Jam Mulai</label>
+          <input name="jam_mulai" type="time" required value="${esc(t.jam_mulai || '07:30')}"
+            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Jam Tutup (Batas)</label>
+          <input name="jam_tutup" type="time" required value="${esc(t.jam_tutup || '09:30')}"
+            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Rincian Tugas / Jobdesk</label>
+        <textarea name="nama_tugas" rows="2" required placeholder="Tulis deskripsi kegiatan harian yang harus dilaksanakan..."
+          class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm">${esc(t.nama_tugas)}</textarea>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Wajib Input Angka Output?</label>
+          <select name="butuh_output" onchange="toggleSopOutputLabel(this.value)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+            <option value="TIDAK" ${t.butuh_output !== 'YA' ? 'selected' : ''}>TIDAK (Cukup Status Ceklis)</option>
+            <option value="YA" ${t.butuh_output === 'YA' ? 'selected' : ''}>YA (Wajib Isi Angka)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Khusus Hari Puasa?</label>
+          <select name="khusus_puasa" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+            <option value="TIDAK" ${t.khusus_puasa !== 'YA' ? 'selected' : ''}>TIDAK (Muncul Setiap Hari)</option>
+            <option value="YA" ${t.khusus_puasa === 'YA' ? 'selected' : ''}>YA (Hanya Saat Status PUASA)</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="sopOutputLabelBox" class="${t.butuh_output === 'YA' ? '' : 'hidden'}">
+        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Keterangan / Label Angka Output</label>
+        <input name="label_output" type="text" value="${esc(t.label_output)}" placeholder="Contoh: Jumlah Santri Setor / Nominal Setoran (Rp)"
+          class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold">Batal</button>
+        <button type="submit" class="px-5 py-2.5 rounded-xl bg-emeraldDeep text-white text-sm font-bold">
+          ${isEdit ? 'Simpan Perubahan' : 'Tambahkan Tugas'}
+        </button>
+      </div>
+    </form>
+  `);
+}
+
+function toggleCustomPeranInput(val) {
+  const inp = document.getElementById('customPeranInput');
+  if (val === '__CUSTOM__') {
+    inp.classList.remove('hidden');
+    inp.required = true;
+    inp.focus();
+  } else {
+    inp.classList.add('hidden');
+    inp.required = false;
+  }
+}
+
+function toggleSopOutputLabel(val) {
+  const box = document.getElementById('sopOutputLabelBox');
+  if (val === 'YA') box.classList.remove('hidden');
+  else box.classList.add('hidden');
+}
+
+async function saveSopTask(e, idTugas) {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const selPeran = fd.get('peran_select');
+  const peranFinal = selPeran === '__CUSTOM__' ? fd.get('peran_custom') : selPeran;
+
+  if (!peranFinal || !String(peranFinal).trim()) {
+    return showToast('Kode peran wajib diisi.', 'error');
+  }
+
+  const payload = {
+    id_tugas: idTugas,
+    kode_sop: fd.get('kode_sop'),
+    peran_terkait: peranFinal,
+    blok_waktu: fd.get('blok_waktu'),
+    jam_mulai: fd.get('jam_mulai'),
+    jam_tutup: fd.get('jam_tutup'),
+    nama_tugas: fd.get('nama_tugas'),
+    butuh_output: fd.get('butuh_output'),
+    label_output: fd.get('label_output') || '',
+    khusus_puasa: fd.get('khusus_puasa')
+  };
+
+  const action = idTugas ? 'updateSopTask' : 'addSopTask';
+  const res = await apiCall(action, { payload });
+  if (!res) return;
+  if (!res.ok) return showToast(res.message, 'error');
+
+  closeModal();
+  showToast(res.message, 'success');
+  await refreshAllData();
+}
+
+async function confirmDeleteSop(idTugas) {
+  const t = (state.allSop || []).find(x => x.id_tugas === idTugas);
+  if (!t) return;
+  openModal(`
+    <div class="space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-extrabold text-rose-700">Hapus Tugas SOP?</h3>
+        <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <p class="text-sm text-slate-600">Anda akan menghapus tugas berikut dari daftar jadwal harian:</p>
+      <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs space-y-1">
+        <div class="font-bold text-rose-900">SOP ${esc(t.kode_sop)} • ${esc(t.peran_terkait)} (${esc(t.blok_waktu)})</div>
+        <div class="text-slate-700">${esc(t.nama_tugas)}</div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold">Batal</button>
+        <button type="button" onclick="executeDeleteSop('${esc(t.id_tugas)}')" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">Ya, Hapus Tugas</button>
+      </div>
+    </div>
+  `);
+}
+
+async function executeDeleteSop(idTugas) {
+  const res = await apiCall('deleteSopTask', { payload: { id_tugas: idTugas } });
+  if (!res) return;
+  if (!res.ok) return showToast(res.message, 'error');
+  closeModal();
+  showToast(res.message, 'success');
+  await refreshAllData();
+}
+
 function filterAdminUsers() {
   const q = (document.getElementById('searchAdminSdm').value || '').toLowerCase();
   document.querySelectorAll('.admin-user-item').forEach(el => {
     el.style.display = el.dataset.search.includes(q) ? '' : 'none';
   });
+}
+
+function toggleRoleChip(inputId, roleCode) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const list = inp.value.split(',').map(s => s.trim().toUpperCase()).filter(Boolean);
+  const idx = list.indexOf(roleCode);
+  if (idx === -1) list.push(roleCode);
+  else list.splice(idx, 1);
+  inp.value = list.join(',');
+}
+
+function renderRoleChipsPicker(inputId, currentCsv) {
+  const activeSet = new Set(String(currentCsv || '').split(',').map(s => s.trim().toUpperCase()).filter(Boolean));
+  const codes = getKnownRoleCodes();
+  return `
+    <div class="mt-2">
+      <div class="text-[11px] font-semibold text-slate-400 mb-1.5">Ketuk untuk menambah/menghapus kode jabatan cepat:</div>
+      <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 rounded-xl bg-slate-50 border border-slate-200">
+        ${codes.map(c => `
+          <button type="button" onclick="toggleRoleChip('${inputId}', '${esc(c)}'); this.classList.toggle('bg-emeraldDeep'); this.classList.toggle('text-white'); this.classList.toggle('bg-white'); this.classList.toggle('text-slate-600');"
+            class="px-2 py-1 rounded-lg border border-slate-200 font-mono text-[10px] font-bold transition ${
+              activeSet.has(c) ? 'bg-emeraldDeep text-white' : 'bg-white text-slate-600 hover:border-emeraldDeep'
+            }">${esc(c)}</button>
+        `).join('')}
+      </div>
+    </div>
+  `;
 }
 
 function openEditAccessModal(idSdm) {
@@ -1027,7 +1460,7 @@ function openEditAccessModal(idSdm) {
   openModal(`
     <div class="flex items-center justify-between mb-4">
       <div>
-        <h3 class="text-lg font-extrabold text-slate-800">Edit Hak Akses SDM</h3>
+        <h3 class="text-lg font-extrabold text-slate-800">Edit Jabatan &amp; Hak Akses</h3>
         <p class="text-xs text-slate-500">${esc(u.nama)} (@${esc(u.username)})</p>
       </div>
       <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
@@ -1070,8 +1503,9 @@ function openEditAccessModal(idSdm) {
         <input name="bidang_utama" type="text" value="${esc(u.bidang_utama)}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
       </div>
       <div>
-        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Kode Peran Ganda (pisahkan koma)</label>
-        <input name="peran_ganda" type="text" value="${esc(u.peran_ganda)}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-mono" />
+        <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Kode Jabatan / Peran Ganda (pisahkan koma)</label>
+        <input id="editPeranInput" name="peran_ganda" type="text" value="${esc(u.peran_ganda)}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-mono uppercase" />
+        ${renderRoleChipsPicker('editPeranInput', u.peran_ganda)}
       </div>
       <div>
         <label class="block text-xs font-bold text-slate-500 uppercase mb-1">Reset Password (kosongkan jika tidak diubah)</label>
@@ -1101,7 +1535,7 @@ async function saveUserAccess(e, idSdm) {
       level_akses: fd.get('level_akses'),
       status_aktif: fd.get('status_aktif'),
       bidang_utama: fd.get('bidang_utama'),
-      peran_ganda: fd.get('peran_ganda'),
+      peran_ganda: String(fd.get('peran_ganda') || '').toUpperCase(),
       izin_level2: perms,
       reset_password: fd.get('reset_password')
     }
@@ -1116,7 +1550,7 @@ async function saveUserAccess(e, idSdm) {
 function openAddUserModal() {
   openModal(`
     <div class="flex items-center justify-between mb-4">
-      <h3 class="text-lg font-extrabold text-slate-800">Tambah Akun Baru</h3>
+      <h3 class="text-lg font-extrabold text-slate-800">Tambah Akun SDM Baru</h3>
       <button onclick="closeModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
     </div>
     <form onsubmit="submitAddUser(event)" class="space-y-3">
@@ -1133,7 +1567,10 @@ function openAddUserModal() {
         </select>
         <input name="bidang_utama" placeholder="Bidang (misal: Kesantrian)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm" />
       </div>
-      <input name="peran_ganda" placeholder="Kode Peran (misal: GURU_MAPEL,MUSYRIF_TAHFIDZ)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-mono" />
+      <div>
+        <input id="addPeranInput" name="peran_ganda" placeholder="Kode Peran (misal: GURU_MAPEL,MUSYRIF_TAHFIDZ)" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-mono uppercase" />
+        ${renderRoleChipsPicker('addPeranInput', '')}
+      </div>
       <div class="flex justify-end gap-2 pt-2">
         <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm">Batal</button>
         <button type="submit" class="px-5 py-2.5 rounded-xl bg-emeraldDeep text-white text-sm font-bold">Buat Akun</button>
@@ -1145,9 +1582,9 @@ function openAddUserModal() {
 async function submitAddUser(e) {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const res = await apiCall('addUser', {
-    payload: Object.fromEntries(fd.entries())
-  });
+  const dataObj = Object.fromEntries(fd.entries());
+  dataObj.peran_ganda = String(dataObj.peran_ganda || '').toUpperCase();
+  const res = await apiCall('addUser', { payload: dataObj });
   if (!res) return;
   if (!res.ok) return showToast(res.message, 'error');
   closeModal();

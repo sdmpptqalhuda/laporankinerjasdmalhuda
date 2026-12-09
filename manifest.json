@@ -5,5 +5,13 @@
   "display": "standalone",
   "background_color": "#064E3B",
   "theme_color": "#064E3B",
-  "description": "Aplikasi Monitoring Kinerja Pembina, Guru & Halaqoh Al-Qur'an PPTQ Al Huda"
+  "description": "Aplikasi Monitoring Kinerja Pembina, Guru & Halaqoh Al-Qur'an PPTQ Al Huda",
+  "icons": [
+    {
+      "src": "./logo-alhuda.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
